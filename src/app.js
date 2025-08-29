@@ -137,6 +137,71 @@ app.get("/session-list-by-room", async (req, res) => {
   }
 });
 
+app.get("/room-code/:room_id", async (req, res) => {
+  const payload = {
+    room_id: req.body.room_id,
+  };
+  const roomId = req.params.room_id;
+
+  try {
+    const roomData = await apiService.getRoomCode(roomId, payload);
+    res.send(roomData);
+    res.json({
+      room_code: roomData,
+      msg: "Room code generated successfully!",
+      success: true,
+    });
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+});
+
+async function createMeetingLink(roomName, templateId, role = "host") {
+  try {
+    // 1. Create a new room
+    const room = await apiService.post("/rooms", {
+      name: roomName,
+      description: "Auto-created meeting room",
+      template_id: templateId,
+      // region: process.env.HMS_REGION || "IN",  // optional
+    });
+
+    // 2. Generate room code for the role
+    const roomCode = await apiService.getRoomCode(room.id, { role });
+
+    console.log("Generated room code:", roomCode.data[0].code);
+
+    // 3. Construct meeting link
+    const subdomain = process.env.HMS_SUBDOMAIN; // e.g. "myapp"
+    console.log(subdomain);
+    const meetingLink = `https://${subdomain}.app.100ms.live/join-meeting/${roomCode.data[0].code}`;
+
+    return meetingLink;
+  } catch (err) {
+    console.error("Error creating meeting link:", err.response?.data || err);
+    throw err;
+  }
+}
+
+app.post("/create-meeting", async (req, res) => {
+  try {
+    const { roomName, role, templateId } = req.body;
+
+    if (!roomName) {
+      return res.status(400).json({ error: "roomName is required" });
+    }
+
+    if (!templateId) {
+      return res.status(400).json({ error: "templateId is required" });
+    }
+
+    const link = await createMeetingLink(roomName, templateId, role || "host");
+    res.json({ meetingLink: link });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to create meeting link" });
+  }
+});
+
 app.listen(port, () => {
   console.log(`Token server started on ${port}!`);
 });

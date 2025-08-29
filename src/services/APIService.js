@@ -66,6 +66,17 @@ class APIService {
         console.log(`post call to path - ${path}, status code - ${res.status}`);
         return res.data;
     }
+
+    // 🔹 A method for generating Room Codes
+    async getRoomCode(roomId, payload = {}) {
+        if (!roomId) throw new Error("roomId is required to fetch room code");
+
+        const path = `/room-codes/room/${roomId}`;
+        const res = await this.#axiosInstance.post(path, payload);
+
+        console.log(`post call to path - ${path}, status code - ${res.status}`);
+        return res.data; // will include { code, room_id, role }
+    }
 }
 
 module.exports = { APIService };
